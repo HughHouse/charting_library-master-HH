@@ -1,0 +1,384 @@
+<!DOCTYPE HTML>
+<html>
+	<head>
+		<title>TradingView A股行情</title>
+		<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,minimum-scale=1.0">
+		<meta http-equiv="X-UA-Compatible" content="IE=Edge">
+
+		<script type="text/javascript" src="charting_library/charting_library.min.js"></script>
+		<script type="text/javascript" src="datafeeds/udf/dist/polyfills.js"></script>
+		<script type="text/javascript" src="datafeeds/udf/dist/bundle.js"></script>
+
+		<style>
+			* { margin: 0; padding: 0; box-sizing: border-box; }
+			body { display: flex; height: 100vh; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; }
+
+			/* ─── 深色主题（默认）─── */
+			body.theme-dark #watchlist { background: #1e222d; color: #d1d4dc; border-right-color: #2a2e39; }
+			body.theme-dark #watchlist-header { border-bottom-color: #2a2e39; color: #fff; }
+			body.theme-dark #search-box { border-bottom-color: #2a2e39; }
+			body.theme-dark #search-input { background: #2a2e39; border-color: #363a45; color: #d1d4dc; }
+			body.theme-dark #search-input::placeholder { color: #6a6d78; }
+			body.theme-dark #search-results { background: #2a2e39; border-color: #363a45; }
+			body.theme-dark .search-item { border-bottom-color: #363a45; }
+			body.theme-dark .search-item:hover { background: #363a45; }
+			body.theme-dark .search-item .code { color: #fff; }
+			body.theme-dark .search-item .name { color: #6a6d78; }
+			body.theme-dark .stock-item { border-bottom-color: #2a2e39; }
+			body.theme-dark .stock-item:hover { background: #2a2e39; }
+			body.theme-dark .stock-item.active { background: #2a2e39; border-left-color: #2962ff; }
+			body.theme-dark .stock-info .stock-code { color: #fff; }
+			body.theme-dark .stock-info .stock-name { color: #6a6d78; }
+			body.theme-dark .stock-del { color: #6a6d78; }
+			body.theme-dark #theme-btn, body.theme-dark #adj-btn { background: #2a2e39; color: #d1d4dc; border-color: #363a45; }
+			body.theme-dark #theme-btn:hover, body.theme-dark #adj-btn:hover { background: #363a45; }
+
+			/* ─── 浅色主题 ─── */
+			body.theme-light #watchlist { background: #f8f9fd; color: #333; border-right-color: #e0e3eb; }
+			body.theme-light #watchlist-header { border-bottom-color: #e0e3eb; color: #131722; }
+			body.theme-light #search-box { border-bottom-color: #e0e3eb; }
+			body.theme-light #search-input { background: #fff; border-color: #e0e3eb; color: #333; }
+			body.theme-light #search-input::placeholder { color: #9598a1; }
+			body.theme-light #search-results { background: #fff; border-color: #e0e3eb; }
+			body.theme-light .search-item { border-bottom-color: #e0e3eb; }
+			body.theme-light .search-item:hover { background: #f0f3fa; }
+			body.theme-light .search-item .code { color: #131722; }
+			body.theme-light .search-item .name { color: #9598a1; }
+			body.theme-light .stock-item { border-bottom-color: #e0e3eb; }
+			body.theme-light .stock-item:hover { background: #f0f3fa; }
+			body.theme-light .stock-item.active { background: #e8ecf5; border-left-color: #2962ff; }
+			body.theme-light .stock-info .stock-code { color: #131722; }
+			body.theme-light .stock-info .stock-name { color: #9598a1; }
+			body.theme-light .stock-del { color: #9598a1; }
+			body.theme-light #theme-btn, body.theme-light #adj-btn { background: #fff; color: #333; border-color: #e0e3eb; }
+			body.theme-light #theme-btn:hover, body.theme-light #adj-btn:hover { background: #f0f3fa; }
+
+			/* ─── 布局 ─── */
+			#watchlist {
+				width: 220px; min-width: 220px;
+				display: flex; flex-direction: column;
+				border-right: 1px solid;
+				font-size: 13px;
+			}
+			#watchlist-header {
+				padding: 10px; font-size: 14px; font-weight: 600;
+				border-bottom: 1px solid;
+				display: flex; justify-content: space-between; align-items: center;
+			}
+			#header-buttons { display: flex; gap: 4px; align-items: center; }
+			#theme-btn, #adj-btn {
+				padding: 3px 8px; font-size: 11px; cursor: pointer;
+				border: 1px solid; border-radius: 4px;
+				line-height: 1;
+			}
+			#theme-btn { font-size: 14px; }
+			#search-box {
+				padding: 8px 10px; position: relative;
+				border-bottom: 1px solid;
+			}
+			#search-input {
+				width: 100%; padding: 6px 8px;
+				border: 1px solid; border-radius: 4px;
+				font-size: 12px; outline: none;
+			}
+			#search-input:focus { border-color: #2962ff; }
+			#search-results {
+				position: absolute; left: 10px; right: 10px; top: 42px;
+				border: 1px solid; border-radius: 4px;
+				max-height: 300px; overflow-y: auto;
+				z-index: 100; display: none;
+			}
+			.search-item {
+				padding: 8px 10px; cursor: pointer;
+				border-bottom: 1px solid;
+			}
+			.search-item .code { font-weight: 500; }
+			.search-item .name { margin-left: 6px; }
+			#stock-list { flex: 1; overflow-y: auto; }
+			.stock-item {
+				padding: 10px; cursor: pointer;
+				border-bottom: 1px solid;
+				display: flex; justify-content: space-between; align-items: center;
+			}
+			.stock-item.active { border-left: 3px solid; }
+			.stock-info .stock-code { font-weight: 500; }
+			.stock-info .stock-name { font-size: 11px; margin-top: 2px; }
+			.stock-del {
+				font-size: 16px; width: 20px; height: 20px;
+				text-align: center; line-height: 20px; border-radius: 3px;
+				visibility: hidden; cursor: pointer;
+			}
+			.stock-item:hover .stock-del { visibility: visible; }
+			.stock-del:hover { background: #ef5350; color: #fff; }
+			#tv_chart_container { flex: 1; }
+
+			/* 收起状态 */
+			#watchlist.collapsed { width: 0; min-width: 0; overflow: hidden; border-right: none; }
+			#toggle-btn {
+				position: fixed; left: 220px; top: 50%; z-index: 200;
+				transform: translateY(-50%);
+				width: 16px; height: 48px; cursor: pointer;
+				border: 1px solid; border-left: none;
+				border-radius: 0 4px 4px 0;
+				display: flex; align-items: center; justify-content: center;
+				font-size: 12px; line-height: 1; transition: left 0.2s;
+			}
+			#watchlist.collapsed ~ #toggle-btn { left: 0; }
+			body.theme-dark #toggle-btn { background: #2a2e39; color: #d1d4dc; border-color: #363a45; }
+			body.theme-light #toggle-btn { background: #f0f3fa; color: #333; border-color: #e0e3eb; }
+			#toggle-btn:hover { opacity: 0.8; }
+		</style>
+	</head>
+
+	<body class="theme-dark">
+		<div id="watchlist">
+			<div id="watchlist-header">
+				<span>自选股</span>
+				<div id="header-buttons">
+					<button id="adj-btn" onclick="cycleAdj()" title="切换复权模式"></button>
+					<button id="theme-btn" onclick="toggleTheme()" title="切换主题"></button>
+				</div>
+			</div>
+			<div id="search-box">
+				<input id="search-input" type="text" placeholder="输入代码或名称搜索...">
+				<div id="search-results"></div>
+			</div>
+			<div id="stock-list"></div>
+		</div>
+
+		<div id="toggle-btn" onclick="toggleSidebar()" title="收起/展开自选股">&lsaquo;</div>
+		<div id="tv_chart_container"></div>
+
+		<script type="text/javascript">
+			function getParameterByName(name) {
+				name = name.replace(/[\[]/, "\\[").replace(/[\]]/, "\\]");
+				var regex = new RegExp("[\\?&]" + name + "=([^&#]*)"),
+					results = regex.exec(location.search);
+				return results === null ? "" : decodeURIComponent(results[1].replace(/\+/g, " "));
+			}
+
+			// ─── 侧边栏收起/展开 ─────────────────────────────────
+			function toggleSidebar() {
+				var wl = document.getElementById('watchlist');
+				var btn = document.getElementById('toggle-btn');
+				var collapsed = wl.classList.toggle('collapsed');
+				btn.innerHTML = collapsed ? '&rsaquo;' : '&lsaquo;';
+				localStorage.setItem('tushare_sidebar', collapsed ? 'collapsed' : 'expanded');
+				// 触发图表重绘适应宽度
+				setTimeout(function() { window.dispatchEvent(new Event('resize')); }, 250);
+			}
+
+			function restoreSidebar() {
+				if (localStorage.getItem('tushare_sidebar') === 'collapsed') {
+					var wl = document.getElementById('watchlist');
+					wl.classList.add('collapsed');
+					document.getElementById('toggle-btn').innerHTML = '&rsaquo;';
+				}
+			}
+
+			// ─── 复权切换 ───────────────────────────────────────
+			var ADJ_MODES = ['qfq', 'hfq', 'none'];
+			var ADJ_LABELS = { 'qfq': '前复权', 'hfq': '后复权', 'none': '不复权' };
+
+			function getAdj() {
+				var m = document.cookie.match(/(?:^|;\s*)adj=([^;]*)/);
+				return m ? m[1] : 'qfq';
+			}
+
+			function applyAdj(adj) {
+				document.getElementById('adj-btn').textContent = ADJ_LABELS[adj];
+			}
+
+			function cycleAdj() {
+				var cur = getAdj();
+				var idx = (ADJ_MODES.indexOf(cur) + 1) % ADJ_MODES.length;
+				var next = ADJ_MODES[idx];
+				// 通过 /set_adj 接口设置 cookie
+				fetch('/set_adj?adj=' + next, { credentials: 'include' })
+					.then(function() {
+						applyAdj(next);
+						// 刷新图表数据
+						if (window.tvWidget) {
+							window.tvWidget.activeChart().resetData();
+						}
+					});
+			}
+
+			// ─── 主题切换 ───────────────────────────────────────
+			var THEME_KEY = 'tushare_theme';
+
+			function getTheme() {
+				return localStorage.getItem(THEME_KEY) || 'Dark';
+			}
+
+			function applyTheme(theme) {
+				document.body.className = theme === 'Dark' ? 'theme-dark' : 'theme-light';
+				document.getElementById('theme-btn').textContent = theme === 'Dark' ? '\u2600' : '\u263D';
+				localStorage.setItem(THEME_KEY, theme);
+			}
+
+			function toggleTheme() {
+				var newTheme = getTheme() === 'Dark' ? 'Light' : 'Dark';
+				applyTheme(newTheme);
+				// 重建图表以切换 TradingView 主题
+				if (window.tvWidget) {
+					window.tvWidget.changeTheme(newTheme);
+				}
+			}
+
+			// ─── 自选股管理 ─────────────────────────────────────
+			var STORAGE_KEY = 'tushare_watchlist';
+			var WATCHLIST_VERSION = 'v2';
+			var currentSymbol = '600406.SH';
+
+			function loadWatchlist() {
+				try {
+					return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+				} catch(e) { return []; }
+			}
+
+			function saveWatchlist(list) {
+				localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+			}
+
+			function addToWatchlist(code, name) {
+				var list = loadWatchlist();
+				for (var i = 0; i < list.length; i++) {
+					if (list[i].code === code) return;
+				}
+				list.push({ code: code, name: name });
+				saveWatchlist(list);
+				renderWatchlist();
+			}
+
+			function removeFromWatchlist(code) {
+				var list = loadWatchlist().filter(function(s) { return s.code !== code; });
+				saveWatchlist(list);
+				renderWatchlist();
+			}
+
+			function switchSymbol(code) {
+				currentSymbol = code;
+				if (window.tvWidget) {
+					window.tvWidget.setSymbol(code, 'D');
+				}
+				renderWatchlist();
+			}
+
+			function renderWatchlist() {
+				var list = loadWatchlist();
+				var html = '';
+				list.forEach(function(s) {
+					var active = s.code === currentSymbol ? ' active' : '';
+					html += '<div class="stock-item' + active + '" onclick="switchSymbol(\'' + s.code + '\')">'
+						+ '<div class="stock-info">'
+						+ '<div class="stock-code">' + s.code + '</div>'
+						+ '<div class="stock-name">' + s.name + '</div>'
+						+ '</div>'
+						+ '<div class="stock-del" onclick="event.stopPropagation();removeFromWatchlist(\'' + s.code + '\')">&times;</div>'
+						+ '</div>';
+				});
+				document.getElementById('stock-list').innerHTML = html;
+			}
+
+			// ─── 搜索功能 ───────────────────────────────────────
+			var searchTimer = null;
+			var searchInput = null;
+			var searchResults = null;
+
+			function initSearch() {
+				searchInput = document.getElementById('search-input');
+				searchResults = document.getElementById('search-results');
+
+				searchInput.addEventListener('input', function() {
+					clearTimeout(searchTimer);
+					var q = searchInput.value.trim();
+					if (q.length === 0) { searchResults.style.display = 'none'; return; }
+					searchTimer = setTimeout(function() { doSearch(q); }, 300);
+				});
+
+				searchInput.addEventListener('keydown', function(e) {
+					if (e.key === 'Escape') {
+						searchResults.style.display = 'none';
+						searchInput.blur();
+					}
+				});
+
+				document.addEventListener('click', function(e) {
+					if (!document.getElementById('search-box').contains(e.target)) {
+						searchResults.style.display = 'none';
+					}
+				});
+			}
+
+			function doSearch(query) {
+				fetch('/search?query=' + encodeURIComponent(query) + '&limit=10')
+					.then(function(r) { return r.json(); })
+					.then(function(data) {
+						if (!data || data.length === 0) {
+							searchResults.innerHTML = '<div class="search-item"><span class="name">无结果</span></div>';
+						} else {
+							var html = '';
+							data.forEach(function(item) {
+								html += '<div class="search-item" onclick="onSearchSelect(\'' + item.ticker + '\', \'' + item.description + '\')">'
+									+ '<span class="code">' + item.symbol + '</span>'
+									+ '<span class="name">' + item.description + '</span>'
+									+ '</div>';
+							});
+							searchResults.innerHTML = html;
+						}
+						searchResults.style.display = 'block';
+					});
+			}
+
+			function onSearchSelect(code, name) {
+				addToWatchlist(code, name);
+				switchSymbol(code);
+				searchInput.value = '';
+				searchResults.style.display = 'none';
+			}
+
+			// ─── 初始化 ─────────────────────────────────────────
+			TradingView.onready(function() {
+				var theme = getTheme();
+				applyTheme(theme);
+				applyAdj(getAdj());
+				restoreSidebar();
+
+				if (localStorage.getItem('tushare_watchlist_ver') !== WATCHLIST_VERSION) {
+					localStorage.removeItem(STORAGE_KEY);
+					localStorage.setItem('tushare_watchlist_ver', WATCHLIST_VERSION);
+					addToWatchlist('600406.SH', '国电南瑞');
+					addToWatchlist('688295.SH', '中复神鹰');
+					addToWatchlist('601899.SH', '紫金矿业');
+					addToWatchlist('603259.SH', '药明康德');
+					addToWatchlist('300308.SZ', '中际旭创');
+					addToWatchlist('600160.SH', '巨化股份');
+					addToWatchlist('603699.SH', '纽威股份');
+					addToWatchlist('600660.SH', '福耀玻璃');
+					addToWatchlist('600415.SH', '小商品城');
+					addToWatchlist('300866.SZ', '安克创新');
+				}
+				renderWatchlist();
+				initSearch();
+
+				var widget = window.tvWidget = new TradingView.widget({
+					debug: true,
+					fullscreen: false,
+					width: '100%',
+					height: '100%',
+					symbol: currentSymbol,
+					interval: 'D',
+					container_id: "tv_chart_container",
+					datafeed: new Datafeeds.UDFCompatibleDatafeed(""),
+					library_path: "charting_library/",
+					locale: getParameterByName('lang') || "en",
+					disabled_features: ["use_localstorage_for_settings", "study_templates", "header_symbol_search"],
+					enabled_features: [],
+					theme: theme,
+					autosize: true,
+				});
+			});
+		</script>
+	</body>
+</html>
